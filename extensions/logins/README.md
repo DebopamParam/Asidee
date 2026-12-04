@@ -6,7 +6,7 @@ It does not create or start a sandbox, install tools, or change the core.
 
 Install its actions with `asd ext install logins` (or the dashboard's Install button) and check with `asd ext list`;
 `asd ext remove logins` takes them out again. Neither Bun nor the Asidee source is needed. An installed extension reads
-files and, for Claude on macOS, the login Keychain with your machine's rights. The token it copies into a sandbox can be
+files and, for Claude and Antigravity on macOS, the login Keychain with your machine's rights. The token it copies into a sandbox can be
 read there by anything that runs in it, and there is no host-side token proxy yet. Both copies then hold the same refresh
 token: when one side refreshes it, the other can be logged out (seen on 2026-11-20: Claude in the sandbox emptied its
 tokens). Importing again fixes it; an emptied file is not listed as a login.
@@ -16,6 +16,7 @@ tokens). Importing again fixes it; an emptied file is not listed as a login.
 asd ext run logins profiles --set agent=claude
 asd ext run logins import demo --set agent=claude --set profile=work --set setup=true
 asd ext run logins import demo --set agent=codex --set profile=default --set target=personal
+asd ext run logins import demo --set agent=antigravity --set setup=true
 asd ext run logins github demo --set account=octocat
 asd ext run logins list demo
 asd ext run logins logout demo --set agent=claude --set profile=work
@@ -48,12 +49,25 @@ only on stdin to `asd exec NAME --stdin -- …`. Guest writes use private tempor
 mode 0600, under a lock that refuses a concurrent login operation. Subprocess
 output is withheld on errors. No token belongs in `--set`, an argument, an environment field, or an extension manifest.
 
+## Antigravity
+
+Antigravity's CLI (`agy`, checked with 1.5.24) has one login per user and no setting that moves its folder, so its only
+profile is `default`. On macOS it keeps the login in the Keychain item `gemini`/`antigravity`, as go-keyring writes it
+(`go-keyring-base64:` and the base64 of a JSON object); elsewhere this extension reads
+`~/.gemini/antigravity-cli/antigravity-oauth-token`. Inside the sandbox it writes that same file: with no D-Bus session
+bus, as in a sandbox, `agy` keeps and reads its login there. The extension does not install `agy`: the agent template
+(`asd template prepare`) and the [agents extension](../agents) do, root-owned with its own updates off. Google's
+`install.sh` puts a copy the user can update in `~/.local/bin`, which comes first on PATH and updates itself. Setup copying takes `settings.json` and
+`keybindings.json` from `~/.gemini/antigravity-cli`, without `trustedWorkspaces`, which names folders of this machine.
+The same note on a shared refresh token applies.
+
 ## Copy the selected profile's setup
 
 Setup copying is opt-in with `--setup` and overwrites matching guest setup files. The allowlist is:
 
 - Claude's settings, keybindings, top-level Markdown, agents, commands, skills, output styles, and hooks.
 - Codex's `config.toml`, top-level Markdown, prompts, and skills.
+- Antigravity's `settings.json` and `keybindings.json`, and top-level Markdown in `~/.gemini/antigravity-cli`.
 - Claude's onboarding, theme, editor, and account display state. Account display state also accompanies a login-only import.
 - Regular home files named by Claude hook and status-line commands, plus ccstatusline settings when referenced.
 
@@ -96,7 +110,7 @@ API-key logins are labeled **API key**. Claude's account comes from its selected
 These are local descriptions, not proof that a token is still valid. Canonical guest profiles are listed as `~`.
 
 Logout removes the guest's credential and Claude's cached account, preserving the rest of its setup. It requests
-termination of matching Claude or Codex sessions under the same guest HOME and profile via Linux `/proc`. Other processes
+termination of matching Claude, Codex or agy sessions under the same guest HOME and profile via Linux `/proc`. Other processes
 may retain credentials in memory. GitHub logout removes the `github.com` section, preserving other hosts. It leaves the
 Git helper installed. Logout never revokes tokens or logs this machine out.
 

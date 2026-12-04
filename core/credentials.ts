@@ -5,16 +5,26 @@ import { join } from "node:path"
 import { object } from "./transport"
 import type { RunResult } from "./types"
 
-type Agent = "claude" | "codex"
+type Agent = "claude" | "codex" | "antigravity"
 type Runner = (argv: string[]) => Promise<RunResult>
 export function profileName(value: string): string {
   if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/.test(value)) throw new Error("Use 1–48 letters, digits, underscores or hyphens for a profile.")
   return value
 }
 
-export const credentialFiles = { claude: ".credentials.json", codex: "auth.json" }
+export const credentialFiles = { claude: ".credentials.json", codex: "auth.json", antigravity: "antigravity-oauth-token" }
 export type Host = { home: string; platform: NodeJS.Platform; runner: Runner }
-export const profileDirectory = (agent: Agent, profile: string, home: string) => join(home, profileName(profile) === "default" ? `.${agent}` : `.${agent}-${profile}`)
+// Antigravity's CLI (agy 1.5) has one login per user and no setting to move its folder, so its only profile is default.
+// Without a D-Bus keyring, as in a sandbox, it keeps the login in this folder's antigravity-oauth-token.
+export function profileDirectory(agent: Agent, profile: string, home: string): string {
+  if (agent === "antigravity") {
+    if (profileName(profile) !== "default") throw new Error("Antigravity has one login, the profile default.")
+    return join(home, ".gemini", "antigravity-cli")
+  }
+  return join(home, profileName(profile) === "default" ? `.${agent}` : `.${agent}-${profile}`)
+}
+// On macOS, agy keeps the same JSON in the Keychain through go-keyring, which stores it base64-encoded behind this prefix.
+const ANTIGRAVITY_KEYCHAIN = ["-s", "gemini", "-a", "antigravity"], GO_KEYRING = "go-keyring-base64:"
 
 export async function claudeState(profile: string, home: string): Promise<Record<string, unknown>> {
   const paths = [join(profileDirectory("claude", profile, home), ".claude.json"), ...(profile === "default" ? [join(home, ".claude.json")] : [])]
@@ -36,14 +46,26 @@ export function keychainServices(profile: string, home: string): string[] {
   return [...(profile === "default" ? ["Claude Code-credentials"] : []), hashed(dir), hashed(`${dir}/`)]
 }
 
+// Whether the Keychain holds the item; exit 44 is security's "not found".
+async function inKeychain(query: string[], host: Host): Promise<boolean> {
+  let result
+  try { result = await host.runner(["security", "find-generic-password", ...query]) }
+  catch { throw new Error("Could not query the macOS Keychain; contents withheld.") }
+  if (result.exitCode === 0) return true
+  if (result.exitCode !== 44) throw new Error("macOS Keychain lookup failed; contents withheld.")
+  return false
+}
+
 async function keychainService(profile: string, host: Host): Promise<string | undefined> {
-  for (const service of keychainServices(profile, host.home)) {
-    let result
-    try { result = await host.runner(["security", "find-generic-password", "-s", service]) }
-    catch { throw new Error("Could not query the macOS Keychain; contents withheld.") }
-    if (result.exitCode === 0) return service
-    if (result.exitCode !== 44) throw new Error("macOS Keychain lookup failed; contents withheld.")
-  }
+  for (const service of keychainServices(profile, host.home)) if (await inKeychain(["-s", service], host)) return service
+}
+
+async function keychainPassword(query: string[], host: Host): Promise<string> {
+  let result
+  try { result = await host.runner(["security", "find-generic-password", ...query, "-w"]) }
+  catch { throw new Error("macOS Keychain access was denied or failed; contents withheld.") }
+  if (result.exitCode !== 0) throw new Error("macOS Keychain access was denied or failed; contents withheld.")
+  return result.stdout.trim()
 }
 
 function validateCredential(text: string): string {
@@ -58,13 +80,13 @@ export async function readCredential(agent: Agent, profile: string, host: Host):
   if (agent === "claude" && host.platform === "darwin") {
     const service = await keychainService(profile, host)
     if (service) {
-      let result
-      try { result = await host.runner(["security", "find-generic-password", "-s", service, "-w"]) }
-      catch { throw new Error("macOS Keychain access was denied or failed; contents withheld.") }
-      if (result.exitCode !== 0) throw new Error("macOS Keychain access was denied or failed; contents withheld.")
-      const value = result.stdout.trim()
+      const value = await keychainPassword(["-s", service], host)
       return validateCredential(/^(?:[0-9a-f]{2})+$/i.test(value) ? Buffer.from(value, "hex").toString("utf8") : value)
     }
+  }
+  if (agent === "antigravity" && host.platform === "darwin" && await inKeychain(ANTIGRAVITY_KEYCHAIN, host)) {
+    const value = await keychainPassword(ANTIGRAVITY_KEYCHAIN, host)
+    return validateCredential(value.startsWith(GO_KEYRING) ? Buffer.from(value.slice(GO_KEYRING.length), "base64").toString("utf8") : value)
   }
   try {
     if (!(await lstat(dir)).isDirectory()) throw new Error()
@@ -78,6 +100,10 @@ export async function readCredential(agent: Agent, profile: string, host: Host):
 }
 
 export async function discoverProfiles(agent: Agent, host: Host): Promise<string[]> {
+  if (agent === "antigravity") {
+    const file = await lstat(join(profileDirectory(agent, "default", host.home), credentialFiles[agent])).catch(() => undefined)
+    return file?.isFile() || (host.platform === "darwin" && await inKeychain(ANTIGRAVITY_KEYCHAIN, host)) ? ["default"] : []
+  }
   const names = ["default", ...(await readdir(host.home).catch(() => [])).filter((name) => name.startsWith(`.${agent}-`)).map((name) => name.slice(agent.length + 2))]
   const found: string[] = []
   for (const profile of [...new Set(names)].sort()) {

@@ -5,11 +5,12 @@ import { profileDirectory } from "./credentials"
 export { claudeState } from "../../core/credentials"
 import { claudeState } from "../../core/credentials"
 
-const ALLOW = {
+const ALLOW: Record<Agent, { files: string[]; directories: string[] }> = {
   claude: { files: ["settings.json", "keybindings.json"], directories: ["agents", "commands", "skills", "output-styles", "hooks"] },
   codex: { files: ["config.toml"], directories: ["prompts", "skills"] },
+  antigravity: { files: ["settings.json", "keybindings.json"], directories: [] },
 }
-const OMIT = new Set([".DS_Store", "node_modules", ".git", "__pycache__", "plugins", "history", "transcripts", "cache", "caches", "auth.json", ".credentials.json", ".mcp.json", ".ssh", ".aws", ".gnupg", ".env", "hosts.yml"])
+const OMIT = new Set([".DS_Store", "node_modules", ".git", "__pycache__", "plugins", "history", "transcripts", "cache", "caches", "auth.json", ".credentials.json", "antigravity-oauth-token", ".mcp.json", ".ssh", ".aws", ".gnupg", ".env", "hosts.yml"])
 export type SetupFile = { path: string; data: string; mode: number }
 export type Setup = { hostHome: string; files: SetupFile[]; homeFiles: SetupFile[]; state: Record<string, unknown> }
 
@@ -60,6 +61,8 @@ export function cleanConfig(agent: Agent, text: string): string {
     if (!object(parsed)) throw new Error()
     const clean = withoutIntegrations(parsed)
     if (!object(clean)) throw new Error()
+    // Folders of this Mac agy trusts, which mean nothing in the sandbox.
+    if (agent === "antigravity") delete clean.trustedWorkspaces
     return agent === "codex" ? `${Object.entries(clean).map(([key, value]) => `${JSON.stringify(key)} = ${tomlValue(value)}`).join("\n")}\n` : `${JSON.stringify(clean, null, 2)}\n`
   } catch { throw new Error("Profile settings are invalid or unsupported; contents withheld.") }
 }

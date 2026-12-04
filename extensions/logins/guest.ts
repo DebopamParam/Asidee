@@ -1,12 +1,14 @@
 // Only this fixed program and validated names enter argv. Credentials and setup enter through stdin.
 export const GUEST = String.raw`
 const fs = require("fs"), path = require("path"), os = require("os"), crypto = require("crypto"), cp = require("child_process")
-const home = path.resolve(os.homedir()), files = { claude: ".credentials.json", codex: "auth.json" }
+const home = path.resolve(os.homedir()), files = { claude: ".credentials.json", codex: "auth.json", antigravity: "antigravity-oauth-token" }
 const [mode, agent, profile] = process.argv.slice(1)
 const fail = (code = 65) => { const error = new Error(); error.loginCode = code; throw error }
 const object = (x) => x !== null && typeof x === "object" && !Array.isArray(x)
 const validProfile = (p) => typeof p === "string" && /^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/.test(p)
-const dir = (a, p) => path.join(home, p === "~" ? "." + a : "." + a + "-" + p)
+// Antigravity (agy) has one login, the profile default, in this folder: with no D-Bus keyring it reads it from there.
+const dir = (a, p) => a === "antigravity" ? path.join(home, ".gemini", "antigravity-cli") : path.join(home, p === "~" ? "." + a : "." + a + "-" + p)
+const validLogin = (a, p) => Object.hasOwn(files, a) && (a === "antigravity" ? p === "default" : p === "~" || validProfile(p))
 const info = (p) => { try { return fs.lstatSync(p) } catch (e) { if (e.code === "ENOENT") return; throw e } }
 function safe(p, directory = false) {
   const rel = path.relative(home, p)
@@ -56,11 +58,12 @@ async function input() {
 const emit = (value) => process.stdout.write(JSON.stringify(value) + "\n")
 const email = (x) => typeof x === "string" && x.length <= 254 && /^[^\s@\x00-\x1f]+@[^\s@\x00-\x1f]+\.[^\s@\x00-\x1f]+$/.test(x) ? x : undefined
 const githubUser = (x) => typeof x === "string" && /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(x) ? x : undefined
-const accountFile = (a, p) => a === "claude" ? (p === "~" ? path.join(home, ".claude.json") : path.join(dir(a, p), ".claude.json")) : path.join(dir(a, p), files.codex)
+const accountFile = (a, p) => a === "claude" ? (p === "~" ? path.join(home, ".claude.json") : path.join(dir(a, p), ".claude.json")) : path.join(dir(a, p), files[a])
 function account(a, p) {
   try {
     const value = json(accountFile(a, p))
     if (a === "claude") return email(value.oauthAccount?.emailAddress)
+    if (a === "antigravity") return email(value.id_token_email)
     if (value.OPENAI_API_KEY) return "API key"
     return email(JSON.parse(Buffer.from(value.tokens.id_token.split(".")[1], "base64url").toString("utf8")).email)
   } catch { return undefined }
@@ -86,6 +89,7 @@ function list() {
     const d = dir(a, p), f = path.join(d, files[a])
     if (info(d)?.isDirectory() && info(f)?.isFile() && !signedOut(a, f)) out.push({ agent: a, profile: p, account: account(a, p) })
   }
+  if (info(dir("antigravity", "default"))?.isDirectory() && info(path.join(dir("antigravity", "default"), files.antigravity))?.isFile()) out.push({ agent: "antigravity", profile: "default", account: account("antigravity", "default") })
   const section = githubSection(read(ghFile)).section
   if (section) {
     const user = /^\s+user:\s*["']?([A-Za-z0-9-]+)["']?\s*$/m.exec(section)?.[1]
@@ -126,7 +130,7 @@ function installSetup(a, p, bundle) {
   if (!object(bundle) || typeof bundle.hostHome !== "string" || !Array.isArray(bundle.files) || !Array.isArray(bundle.homeFiles)) fail(66)
   const hostPrefix = bundle.hostHome.replace(/\/?$/, "/")
   const add = (file, base) => {
-    if (!object(file) || typeof file.path !== "string" || !file.path || path.isAbsolute(file.path) || file.path.split(/[\\/]/).some((s) => s === ".." || ["auth.json", ".credentials.json", ".mcp.json"].includes(s)) || typeof file.data !== "string") fail(65)
+    if (!object(file) || typeof file.path !== "string" || !file.path || path.isAbsolute(file.path) || file.path.split(/[\\/]/).some((s) => s === ".." || ["auth.json", ".credentials.json", "antigravity-oauth-token", ".mcp.json"].includes(s)) || typeof file.data !== "string") fail(65)
     const target = path.resolve(base, file.path); if (!target.startsWith(base + path.sep)) fail()
     safe(target)
     let data = Buffer.from(file.data, "base64")
@@ -158,13 +162,13 @@ function installSetup(a, p, bundle) {
 function stopSessions(a, p) {
   let stopped = 0, pids = []
   try { pids = fs.readdirSync("/proc").filter((x) => /^\d+$/.test(x) && Number(x) !== process.pid) } catch {}
-  const variable = a === "claude" ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME", d = dir(a, p)
+  const variable = a === "claude" ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME", d = dir(a, p), program = a === "antigravity" ? "agy" : a
   for (const pid of pids) {
     let env, cmd
     try { env = fs.readFileSync("/proc/" + pid + "/environ", "utf8").split("\0"); cmd = fs.readFileSync("/proc/" + pid + "/cmdline", "utf8").split("\0") } catch { continue }
-    if (!env.includes("HOME=" + home) || !cmd.slice(0, 2).some((x) => path.basename(x) === a)) continue
-    const selected = env.find((x) => x.startsWith(variable + "="))
-    if (selected ? path.resolve(selected.slice(variable.length + 1)) !== d : p !== "~") continue
+    if (!env.includes("HOME=" + home) || !cmd.slice(0, 2).some((x) => path.basename(x) === program)) continue
+    const selected = a === "antigravity" ? undefined : env.find((x) => x.startsWith(variable + "="))
+    if (a !== "antigravity" && (selected ? path.resolve(selected.slice(variable.length + 1)) !== d : p !== "~")) continue
     try { process.kill(Number(pid), "SIGTERM"); stopped++ } catch {}
   }
   return stopped
@@ -198,13 +202,13 @@ function githubAccount(token) {
 async function main() {
   if (mode === "list") return emit(list())
   if (mode === "logout") {
-    if (!(agent === "all" || ((agent === "github" || Object.hasOwn(files, agent)) && (profile === "~" || validProfile(profile))))) fail(64)
+    if (!(agent === "all" || (agent === "github" && (profile === "~" || validProfile(profile))) || validLogin(agent, profile))) fail(64)
     const targets = list().filter((x) => agent === "all" || (x.agent === agent && x.profile === profile))
     if (agent !== "all" && !targets.length) fail(68)
     return emit(targets.map(logout))
   }
   if (mode === "import") {
-    if (!Object.hasOwn(files, agent) || !validProfile(profile)) fail(64)
+    if (!validLogin(agent, profile) || profile === "~") fail(64)
     const payload = await input(), root = dir(agent, profile), dest = path.join(root, files[agent])
     safe(dest)
     if (!object(payload) || typeof payload.credential !== "string" || Buffer.byteLength(payload.credential) > 1024 * 1024 || !object(JSON.parse(payload.credential))) fail(66)

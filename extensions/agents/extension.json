@@ -1,0 +1,15 @@
+{
+  "name": "Agent versions",
+  "description": "Keep Claude Code, Codex and agy in each new sandbox at the versions this Mac runs, with their own updates off. A template that is out of date is made again in the background.",
+  "actions": [
+    {
+      "id": "sync",
+      "label": "Match this Mac's agent versions",
+      "scope": "sandbox",
+      "description": "Installs the Claude Code, Codex and agy versions this Mac runs, and turns their own updates off. Only a sandbox with Claude Code or Codex is changed.",
+      "fields": [],
+      "run": ["./agents.ts", "sync"]
+    }
+  ],
+  "hooks": { "postCreate": ["./agents.ts", "sync", "--hook"] }
+}

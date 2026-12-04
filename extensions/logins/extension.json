@@ -8,7 +8,7 @@
       "scope": "sandbox",
       "description": "The login is copied into the sandbox: anything running there can read it and send it out over the internet, and Asidee has no secret proxy yet. Both copies hold the same refresh token: when one side refreshes it, the other can be logged out (seen on 2026-11-20); import it again then. An existing login is overwritten. Reads only the selected profile's login. macOS may ask for Keychain access. Setup copying overwrites allowlisted settings files.",
       "fields": [
-        { "id": "agent", "label": "Agent", "type": "select", "options": ["claude", "codex"], "default": "claude" },
+        { "id": "agent", "label": "Agent", "type": "select", "options": ["claude", "codex", "antigravity"], "default": "claude" },
         { "id": "profile", "label": "Host profile (default means canonical)", "type": "text", "default": "default" },
         { "id": "target", "label": "Guest profile (blank keeps host name)", "type": "text" },
         { "id": "setup", "label": "Copy profile setup and overwrite matching settings", "type": "checkbox", "default": false }
@@ -31,7 +31,7 @@
       "label": "Log out of this sandbox",
       "scope": "sandbox",
       "fields": [
-        { "id": "agent", "label": "Agent or all logins", "type": "select", "options": ["all", "claude", "codex", "github"], "default": "all" },
+        { "id": "agent", "label": "Agent or all logins", "type": "select", "options": ["all", "claude", "codex", "antigravity", "github"], "default": "all" },
         { "id": "profile", "label": "Guest profile (~ means canonical; ignored for all/GitHub)", "type": "text", "default": "default" }
       ],
       "run": ["./login.ts", "logout"]
@@ -40,7 +40,7 @@
       "id": "profiles",
       "label": "List host login profiles",
       "scope": "global",
-      "fields": [{ "id": "agent", "label": "Agent", "type": "select", "options": ["claude", "codex"], "default": "claude" }],
+      "fields": [{ "id": "agent", "label": "Agent", "type": "select", "options": ["claude", "codex", "antigravity"], "default": "claude" }],
       "run": ["./login.ts", "profiles"]
     }
   ]

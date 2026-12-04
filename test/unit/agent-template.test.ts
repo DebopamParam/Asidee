@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { mkdtemp, readFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import { mkdir, writeFile } from "node:fs/promises"
 import { AGENT_SCRIPT, hostVersion, Preparations, prepareSteps, prepareTemplate, validVersion, type Call } from "../../core/prepare"
 import { CATALOG } from "../../core/machines"
@@ -73,7 +73,7 @@ test("prepare makes a sandbox from the built-in image, saves it, and always remo
   expect(done.template.name).toBe("agent")
   expect(done.tools).toEqual(["2.1.0 (Claude Code)", "codex-cli 0.1.0"])
   const methods = run.calls.map(([method]) => method)
-  expect(methods.filter((method) => method === "exec").length).toBe(3)
+  expect(methods.filter((method) => method === "exec").length).toBe(5)
   const create = run.calls.find(([method]) => method === "create")![1]
   expect(create).toMatchObject({ image: DEFAULT_SPEC.image, engine: "e1" })
   expect(create).not.toHaveProperty("template")
@@ -112,7 +112,7 @@ async function preparations(templates: Array<Partial<Template>> = [], gate?: Pro
     return run.call(method, body)
   }) as Call
   const versions: string[][] = []
-  const runner = async (argv: readonly string[]) => { versions.push([...argv]); return { exitCode: 0, stdout: argv[0] === "claude" ? "2.1.310 (Claude Code)\n" : "codex-cli 0.164.0\n", stderr: "" } }
+  const runner = async (argv: readonly string[]) => { versions.push([basename(argv[0]!), ...argv.slice(1)]); return { exitCode: 0, stdout: basename(argv[0]!) === "claude" ? "2.1.310 (Claude Code)\n" : "codex-cli 0.164.0\n", stderr: "" } }
   return { dirs, run, versions, prepare: new Preparations(call, dirs, runner) }
 }
 const script = (calls: Fake["calls"]) => calls.find(([method, body]) => method === "exec" && (body.argv as string[])[0] === "bash")?.[1].stdinBase64
@@ -212,4 +212,29 @@ test("a create's --gh, --claude, --codex, --repo, --copy, --t3 and --t3-browser 
   const { remainingSteps } = await import("../../core/create-setup")
   expect(remainingSteps("demo", { gh: true, claude: ["deb"], t3: true }, ["GitHub login"]).map((step) => step.label)).toEqual(["Claude login deb", "T3 Code"])
   expect(remainingSteps("demo", undefined, [])).toEqual([])
+})
+
+test("a template is made without agy when agy cannot be installed", async () => {
+  const offline = fake([], "antigravity-cli-auto-updater")
+  const lines: string[] = []
+  const done = await prepareTemplate(offline.call, options, (line) => lines.push(line))
+  expect(done.template.name).toBe("agent")
+  expect(lines.join("\n")).toContain("Installing the Antigravity CLI (agy, latest) failed with exit 1; the template is made without it.")
+})
+
+test("templatePrepare refresh makes a template again with the script it was made with, and only when it knows it", async () => {
+  const { run, dirs, prepare } = await preparations()
+  await expect(prepare.prepare({ refresh: true })).rejects.toThrow("no record of how template agent was made")
+  expect(run.calls.map(([method]) => method)).not.toContain("create")
+  await expect(prepare.prepare({ refresh: true, script: "echo" })).rejects.toMatchObject({ code: "usage" })
+  await prepare.prepare({ script: "echo first\n" })
+  run.calls.length = 0
+  await prepare.prepare({ refresh: true })
+  expect(Buffer.from(script(run.calls) as string, "base64").toString()).toBe("echo first\n")
+  expect(JSON.parse(await readFile(join(dirs.state, "templates", "agent.json"), "utf8"))).toEqual({ script: "echo first\n" })
+  // Made again without a script, a refresh runs none.
+  await prepare.prepare({ replace: true })
+  run.calls.length = 0
+  await prepare.prepare({ refresh: true })
+  expect(script(run.calls)).toBeUndefined()
 })

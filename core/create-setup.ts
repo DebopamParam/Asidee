@@ -2,16 +2,17 @@ import { profileName } from "./credentials"
 import { BUNDLED_RUN } from "./extensions"
 import { AsideeError, type CreateSetup } from "./types"
 
-// `asd create NAME --gh --claude P… --codex P… --repo OWNER/REPO --copy DIR[:DEST]… --t3 --t3-browser`: after the create, the bundled extensions' own
+// `asd create NAME --gh --claude P… --codex P… --antigravity default --repo OWNER/REPO --copy DIR[:DEST]… --t3 --t3-browser`: after the create, the bundled extensions' own
 // commands, in the order each needs the one before (a private clone needs GitHub; T3 finds the logins). The client runs
 // them and reports each to the daemon, which records them with the sandbox (Manifest.unfinished), so a failed one can
 // be retried from where it stopped. A step is known by its label.
 export type { CreateSetup }
 export type SetupStep = { label: string; argv: string[] }
 export type StepResult = { label: string; exitCode: number; output: string }
+const AGENT_NAMES = { claude: "Claude", codex: "Codex", antigravity: "Antigravity" }
 const REPOSITORY = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/
 
-const SETUP_FLAGS = { gh: "boolean", claude: "list", codex: "list", repo: "string", copy: "list", t3: "boolean", "t3-browser": "boolean" } as const
+const SETUP_FLAGS = { gh: "boolean", claude: "list", codex: "list", antigravity: "list", repo: "string", copy: "list", t3: "boolean", "t3-browser": "boolean" } as const
 
 // A setup as a client sends it, checked as the CLI's flags are. Undefined when it asks for nothing.
 export function validSetup(name: string, value: unknown): CreateSetup | undefined {
@@ -42,12 +43,13 @@ export function copyFlag(value: string): { source: string; dest?: string } {
 
 export function createSteps(name: string, options: CreateSetup): SetupStep[] {
   const profile = (agent: string, value: string) => { try { return profileName(value) } catch { throw new AsideeError("usage", `--${agent} takes a login profile name, as \`asd ext run logins profiles\` lists them.`) } }
+  if (options.antigravity?.some((value) => value !== "default")) throw new AsideeError("usage", "--antigravity takes default: Antigravity has one login.")
   if (options.repo !== undefined && (!REPOSITORY.test(options.repo) || options.repo.endsWith(".git"))) throw new AsideeError("usage", "--repo takes a GitHub OWNER/REPO.")
   const steps: SetupStep[] = []
   if (options.gh) steps.push({ label: "GitHub login", argv: ["logins", "github", name, "--gh"] })
-  for (const agent of ["claude", "codex"] as const) {
+  for (const agent of ["claude", "codex", "antigravity"] as const) {
     // Each profile is its own guest login, so several of one agent sit side by side. A repeat is imported once.
-    for (const value of new Set(options[agent] ?? [])) steps.push({ label: `${agent === "claude" ? "Claude" : "Codex"} login ${value}`, argv: ["logins", "import", name, agent, "--profile", profile(agent, value), "--setup"] })
+    for (const value of new Set(options[agent] ?? [])) steps.push({ label: `${AGENT_NAMES[agent]} login ${value}`, argv: ["logins", "import", name, agent, "--profile", profile(agent, value), "--setup"] })
   }
   if (options.repo !== undefined) steps.push({ label: `Clone ${options.repo}`, argv: ["repo", "clone", name, options.repo] })
   // After the clone, which needs an empty ~/workspace. Each in the order given; a repeat is copied once.

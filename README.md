@@ -15,7 +15,7 @@ Sandboxes for coding agents that are checked instead of assumed.
 - **Checked sandboxes.** `asd create demo` makes a sandbox on an isolated kernel and runs a fixed checklist against it:
   no host folders, no reach to the host, other sandboxes or your network, limits that hold. A sandbox that fails a
   required check does not run, and the daemon keeps checking while it runs.
-- **Agents ready to work.** Start from a template with Claude Code and Codex, copy in logins, clone a repository and
+- **Agents ready to work.** Start from a template with Claude Code, Codex and agy, copy in logins, clone a repository and
   copy folders in, in one step.
 - **Reach only what you name.** Forward one port to your Mac, link one sandbox to one port of another, or reach a
   virtual machine or a sandbox on another machine, without sharing a network.

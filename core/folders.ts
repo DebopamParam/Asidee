@@ -8,16 +8,18 @@ import { AsideeError } from "./types"
 
 // Login files are left out unless asked for, wherever they are: the agents' tokens (as the logins extension reads them),
 // GitHub's, git's, SSH and AWS keys, netrc, keys and certificates, and .env files.
-const LOGIN_NAMES = new Set([".credentials.json", "auth.json", ".claude.json", ".mcp.json", "hosts.yml", ".git-credentials", ".netrc", ".ssh", ".aws", ".gnupg"])
+const LOGIN_NAMES = new Set([".credentials.json", "auth.json", "antigravity-oauth-token", "jetski-standalone-oauth-token", ".claude.json", ".mcp.json", "hosts.yml", ".git-credentials", ".netrc", ".ssh", ".aws", ".gnupg"])
 const LOGIN_PATTERNS = [/\.(pem|key|p12|pfx)$/, /^\.env/]
 // History, sessions and caches are always left out, but only directly inside an agent's own folder (.claude, .claude-*,
 // .codex, .codex-*, opencode), where these names mean that. As laid out on this Mac on 2026-11-21: Claude Code 2.1,
 // Codex 0.13x and OpenCode's ~/.local/share/opencode.
-const AGENT_FOLDER = /^(\.(claude|codex)(-.+)?|opencode)$/
+const AGENT_FOLDER = /^(\.(claude|codex)(-.+)?|opencode|antigravity-cli)$/
 const HISTORY_NAMES = new Set([
   "history.jsonl", "projects", "file-history", "paste-cache", "shell-snapshots", "session-env", "sessions", "todos", "statsig", "telemetry", "cache", "backups", "debug", "ide", "jobs", "daemon", ".last-cleanup",
   "session_index.jsonl", "archived_sessions", "shell_snapshots", "log", "logs", "tmp", ".tmp", "sqlite", "ipc", "app-server-control", "app-server-daemon", "thread-writer-locks", "mcp-oauth-locks", "models_cache.json",
-  "storage", "snapshot"])
+  "storage", "snapshot",
+  // agy's, in ~/.gemini/antigravity-cli.
+  "brain", "conversations", "annotations", "implicit", "crashes", "updater", "cli.log", "jetski_state.pbtxt", "last_check.timestamp", "installation_id"])
 const HISTORY_PATTERNS = [/\.(sqlite|db)(-shm|-wal|-journal)?$/, /\.lock$/, /^(policy-limits|remote-settings|daemon\.status)\.json/, /^\.codex-global-state\.json/]
 // Never worth copying, and not listed.
 const JUNK = new Set([".DS_Store"])

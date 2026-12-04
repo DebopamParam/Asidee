@@ -18,8 +18,8 @@ dashboard and add extensions freely, and none of that can change what a sandbox 
 ## Customizing
 
 - **Extensions** add actions and hooks. An extension is a folder in `~/.config/asidee/extensions/` with an
-  `extension.json`; see [extensions/examples/agent-tools](../extensions/examples/agent-tools). Six extensions ship
-  inside `asd`: [logins](../extensions/logins), [folders](../extensions/folders), [repo](../extensions/repo),
+  `extension.json`; see [extensions/examples/agent-tools](../extensions/examples/agent-tools). Seven extensions ship
+  inside `asd`: [logins](../extensions/logins), [folders](../extensions/folders), [agents](../extensions/agents), [repo](../extensions/repo),
   [env-docs](../extensions/env-docs), [t3](../extensions/t3) and [rotator](../extensions/rotator). `asd ext list` shows the ones not yet installed;
   `asd ext install NAME` (or the dashboard's Install button) installs one and `asd ext remove NAME` removes it. They
   need neither Bun nor the Asidee source.
@@ -31,7 +31,7 @@ dashboard and add extensions freely, and none of that can change what a sandbox 
 
 ## Import agent and GitHub logins
 
-The bundled [logins extension](../extensions/logins) imports one selected Claude or Codex profile, optionally its setup,
+The bundled [logins extension](../extensions/logins) imports one selected Claude, Codex or Antigravity (`default` only) profile, optionally its setup,
 and a GitHub token from stdin, a hidden prompt, or this machine's `gh` login. It also lists and removes guest logins.
 Install it with `asd ext install logins`, then use the dashboard or `asd ext run logins ACTION SANDBOX`. From the
 Asidee source, `bun extensions/logins/login.ts --help` with Bun and `asd` on PATH shows the direct commands, including

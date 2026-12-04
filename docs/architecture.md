@@ -608,7 +608,7 @@ answer it).
 
 What a template holds: every file in the sandbox's own filesystem as the engine's layer has it, home folders included:
 shell history, `.env` files, package-manager tokens and any login not in Asidee's list. Removed before saving: the
-login files the credentials check looks for (Claude, Codex, GitHub, git, SSH keys, AWS, netrc) under `/root` and
+login files the credentials check looks for (Claude, Codex, Antigravity, GitHub, git, SSH keys, AWS, netrc) under `/root` and
 `/home/*`, and Asidee's own relay and SSH host key. Not in it: processes and memory, `/dev/shm` and any other folder
 gVisor keeps in memory (`/proc/mounts` inside shows them as tmpfs; it was so for `/tmp` in Alpine, whose `/tmp` is
 empty, and not in the default image, whose `/tmp` is not empty, so that `/tmp` is saved), volumes (inner Docker's
@@ -859,7 +859,7 @@ Extension actions reach a public sandbox of another machine without anything ins
 `ASIDEE_SANDBOX` and `ASIDEE_HOST` set. The `asd` CLI takes `ASIDEE_HOST` as its `--host` when none is given, so the
 extension's `asd exec`, `asd ssh access` and `asd verify` calls go to that machine. The daemon itself ignores
 `ASIDEE_HOST`. `asd --host NAME ext run …` does this; `ext list`, `ext install` and `ext remove` with `--host` still
-act on that machine's own extensions. Every bundled extension (logins, folders, repo, T3 Code, env-docs, rotator) acts
+act on that machine's own extensions. Every bundled extension (logins, folders, agents, repo, T3 Code, env-docs, rotator) acts
 on the sandbox only through `asd`, so each works this way; the folder, repository or login copied in comes from this
 machine. Create setup steps (`--claude`, `--repo`, `--copy`, `--t3` and the like) still run for local creates only.
 
@@ -1137,7 +1137,7 @@ Nothing a user reads names an engine before it is offered.
 
 ## Bundled clients
 
-The bundled login extension imports selected Claude and Codex credentials and optional setup, imports GitHub tokens,
+The bundled login extension imports selected Claude, Codex and Antigravity credentials and optional setup, imports GitHub tokens,
 and lists or removes guest logins through the daemon's exec API. It runs host tools as the user, and the imported
 credentials live inside the sandbox. See `extensions/logins/README.md` for the setup allowlist and measured limits.
 Missing setup commands are named only from settings actually sent, with bounded printable names and credential
@@ -1148,7 +1148,7 @@ with explicit artifacts. A hard disk cap, user-service installation and automati
 
 ### Bundled extensions
 
-logins, folders, repo, env-docs, t3 and rotator are compiled into the `asd` binary (`extensions/catalog.ts`, `cli/bundled.ts`).
+logins, folders, agents, repo, env-docs, t3 and rotator are compiled into the `asd` binary (`extensions/catalog.ts`, `cli/bundled.ts`).
 Installing one writes a marker folder, `~/.config/asidee/extensions/NAME/extension.json` containing only
 `{"bundled":"NAME"}`. When the daemon loads extensions, a marker takes its declaration from the binary and each action's
 `run` becomes `asd extension-run NAME …`, a hidden subcommand the daemon starts from its own binary. Neither Bun nor
@@ -1165,7 +1165,7 @@ returns the picked folder. They read names, kinds and sizes only, accept only a 
 resolved, and are refused with `host`: the folder is on this Mac. A walk leaves out login files
 everywhere (the agents' token files, `hosts.yml`, `.git-credentials`, `.netrc`, `.ssh`, `.aws`, `.gnupg`, `.claude.json`,
 `.mcp.json`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `.env*`) unless `logins` is set, and history, sessions and caches
-directly inside an agent's own folder (`.claude*`, `.codex*`, `opencode`) always. A link is kept when it points inside
+directly inside an agent's own folder (`.claude*`, `.codex*`, `opencode`, `antigravity-cli`) always. A link is kept when it points inside
 the folder; one that points outside it or by an absolute path is skipped, never followed. Above 500 MB or 20000 entries a
 preview warns; nothing is refused for size. The copy packs exactly the walked paths with tar (`--no-recursion`, the list
 on stdin) and the guest script unpacks them beside the destination, refuses a path already there that no earlier copy
@@ -1199,11 +1199,17 @@ CLI leaves the daemon finishing, and it removes its sandbox itself. The prepare
 chooses the engine as create would, creates a sandbox from the built-in image (never the default
 template, which may be the one being made), runs its install steps with `exec` (versions and the user's script travel
 as arguments and input, never as shell text), checks each tool, removes an existing template of that name on that
-engine only with `--replace`, snapshots, and removes the sandbox whatever happened. The config's `defaults.template`
+engine only with `--replace`, snapshots, and removes the sandbox whatever happened. Its steps install the packages,
+Claude Code and Codex from npm, agy from Google's release server (only its latest release is offered; the download is
+checked against the release's SHA-512 and run through a wrapper at `/usr/local/bin/agy`), and turn the agents' own
+updates off for every user (`PIN_UPDATES`). The bundled [agents extension](../extensions/agents) does the same for each
+new sandbox after its create, and makes its template again with `refresh` when the sandbox needed changes. A prepare
+records the script it ran in `STATE/templates/NAME.json`; `refresh: true` (`--refresh`) replaces the template using
+that script and this machine's versions, and is refused for a template with no record. The config's `defaults.template`
 is used by `validSpec` only when a request names neither an image nor a template; a default image and a default
 template exclude each other.
 
-`asd create … --gh --claude P… --codex P… --repo OWNER/REPO --copy DIR[:DEST]… --t3` (`core/create-setup.ts`) checks its options before the
+`asd create … --gh --claude P… --codex P… --antigravity default --repo OWNER/REPO --copy DIR[:DEST]… --t3` (`core/create-setup.ts`) checks its options before the
 create (each `--copy` folder too: it exists, is a folder, and is in the home but not the home; the CLI makes a relative one
 absolute first), then runs `asd extension-run` for GitHub, each login with its setup, the clone, each `--copy` (after the clone, which needs an empty
 `~/workspace`), T3 and T3's browser (`--t3-browser`, which implies `--t3`), in that order, stopping

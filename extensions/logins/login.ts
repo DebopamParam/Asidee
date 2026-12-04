@@ -6,13 +6,14 @@ import { discoverProfiles } from "./credentials"
 import { importGithub, importLogin, listLogins, logout, type Login } from "./logins"
 
 const HELP = `Asidee logins (needs Node in the running sandbox)
-  login.ts profiles claude|codex
-  login.ts import NAME claude|codex [--profile default] [--target PROFILE] [--setup]
+  login.ts profiles claude|codex|antigravity
+  login.ts import NAME claude|codex|antigravity [--profile default] [--target PROFILE] [--setup]
   login.ts github NAME [--gh [--account ACCOUNT]]
   login.ts list NAME
-  login.ts logout NAME all|claude|codex|github [--profile PROFILE]
+  login.ts logout NAME all|claude|codex|antigravity|github [--profile PROFILE]
 GitHub without --gh reads a token from stdin or a hidden terminal prompt. Never pass a token as an argument.
 Imported profiles use ~/.claude-PROFILE or ~/.codex-PROFILE. Select them with CLAUDE_CONFIG_DIR or CODEX_HOME.
+Antigravity (agy) has one login, the profile default; it goes in ~/.gemini/antigravity-cli, where agy finds it.
 Logout uses profile ~ for a canonical ~/.claude or ~/.codex login. It leaves this machine logged in.`
 
 type TokenInput = AsyncIterable<Uint8Array | string> & {
@@ -75,7 +76,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
   } else if (action === "import") {
     const agent = agentName(directAgent ?? field("agent") ?? "")
     const result = await importLogin(host, { name, agent, profile, target: values.target ?? field("target"), setup: values.setup ?? field("setup") === "true" })
-    console.log(`Imported ${agent}/${result.profile}. Select it inside the sandbox with ${agent === "claude" ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME"}="$HOME/.${agent}-${result.profile}" ${agent}.`)
+    console.log(agent === "antigravity" ? "Imported antigravity/default. agy inside the sandbox uses it; the agent template and the agents extension install agy." : `Imported ${agent}/${result.profile}. Select it inside the sandbox with ${agent === "claude" ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME"}="$HOME/.${agent}-${result.profile}" ${agent}.`)
     console.log(`Copied ${result.files} setup files.${result.missingCommands ? ` Missing hook/status-line commands or scripts: ${result.missingCommandNames.join(", ") || "names withheld"}${result.missingCommands > result.missingCommandNames.length ? ` (${result.missingCommands - result.missingCommandNames.length} names withheld)` : ""}.` : ""}`)
   } else if (action === "github" || action === "github-host") {
     const fromHost = action === "github-host" || values.gh

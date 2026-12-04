@@ -30,6 +30,7 @@ function diagnosticNames(setup: Setup | undefined, credential: string): string[]
 
 export async function importLogin(host: Host, options: { name: string; agent: Agent; profile: string; target?: string; setup: boolean }): Promise<Imported> {
   const target = profileName(options.target ?? options.profile)
+  if (options.agent === "antigravity" && target !== "default") throw new Error("Antigravity has one login, the profile default.")
   const credential = await readCredential(options.agent, options.profile, host)
   const setup = options.setup ? await collectSetup(options.agent, options.profile, host.home) : undefined
   const state = options.agent === "claude" ? (setup?.state ?? await claudeState(options.profile, host.home)) : undefined
@@ -49,7 +50,7 @@ export async function importGithub(runner: Runner, name: string, source: GithubS
 }
 
 function login(value: unknown): Login {
-  if (!object(value) || !(value.agent === "claude" || value.agent === "codex" || value.agent === "github") || typeof value.profile !== "string" || (value.profile !== "~" && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/.test(value.profile)) || (value.account !== undefined && typeof value.account !== "string")) throw new Error("Invalid login listing; contents withheld.")
+  if (!object(value) || !(value.agent === "claude" || value.agent === "codex" || value.agent === "antigravity" || value.agent === "github") || typeof value.profile !== "string" || (value.profile !== "~" && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/.test(value.profile)) || (value.account !== undefined && typeof value.account !== "string")) throw new Error("Invalid login listing; contents withheld.")
   if (typeof value.account === "string" && !(value.agent === "github" ? /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(value.account) : (value.agent === "codex" && value.account === "API key") || (value.account.length <= 254 && /^[\x21-\x3f\x41-\x7e]+@[\x21-\x3f\x41-\x7e]+\.[\x21-\x3f\x41-\x7e]+$/.test(value.account)))) throw new Error("Invalid account label; contents withheld.")
   return { agent: value.agent, profile: value.profile, ...(typeof value.account === "string" ? { account: value.account } : {}) }
 }
