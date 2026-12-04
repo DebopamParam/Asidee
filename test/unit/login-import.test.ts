@@ -214,6 +214,33 @@ test("GitHub token and named host gh login travel only on stdin; guest storage i
   expect(await listLogins(transport.runner, "demo")).toEqual([])
 })
 
+test("Antigravity: one default login, read from the Keychain's go-keyring value or the file, imported where agy reads it", async () => {
+  const h = await home(), g = await home(), transport = guestRunner(g)
+  const token = JSON.stringify({ token: { access_token: "a", refresh_token: secret }, auth_method: "consumer", id_token_email: "agy@example.com" })
+  const runner: Runner = async (argv, stdin) => {
+    if (argv[0] !== "security") return transport.runner(argv, stdin)
+    expect(argv.slice(2, 6)).toEqual(["-s", "gemini", "-a", "antigravity"])
+    return { exitCode: 0, stdout: argv.includes("-w") ? `go-keyring-base64:${Buffer.from(token).toString("base64")}\n` : "attributes only", stderr: secret }
+  }
+  const mac: Host = { home: h, platform: "darwin", runner }
+  expect(await discoverProfiles("antigravity", mac)).toEqual(["default"])
+  expect(await discoverProfiles("antigravity", host(h, transport.runner))).toEqual([])
+  expect(await importLogin(mac, { name: "demo", agent: "antigravity", profile: "default", setup: false })).toEqual({ agent: "antigravity", profile: "default", files: 0, missingCommands: 0, missingCommandNames: [] })
+  const dest = join(g, ".gemini/antigravity-cli/antigravity-oauth-token")
+  expect(await readFile(dest, "utf8")).toBe(token)
+  expect((await stat(dest)).mode & 0o777).toBe(0o600)
+  // Off macOS, or with no Keychain item, the file agy keeps without a D-Bus keyring.
+  await put(h, ".gemini/antigravity-cli/antigravity-oauth-token", token)
+  expect(await discoverProfiles("antigravity", host(h, transport.runner))).toEqual(["default"])
+  expect(await readCredential("antigravity", "default", host(h, transport.runner))).toBe(token)
+  await expect(importLogin(mac, { name: "demo", agent: "antigravity", profile: "work", setup: false })).rejects.toThrow("one login")
+  await expect(importLogin(mac, { name: "demo", agent: "antigravity", profile: "default", target: "work", setup: false })).rejects.toThrow("one login")
+  expect(await listLogins(transport.runner, "demo")).toEqual([{ agent: "antigravity", profile: "default", account: "agy@example.com" }])
+  expect(await logout(transport.runner, "demo", { agent: "antigravity", profile: "default" })).toEqual([{ agent: "antigravity", profile: "default", account: "agy@example.com", removed: true, stopped: 0 }])
+  expect(existsSync(dest)).toBe(false)
+  expect(JSON.parse(cleanConfig("antigravity", JSON.stringify({ model: "m", trustedWorkspaces: [h] })))).toEqual({ model: "m" })
+})
+
 test("listing includes canonical API-key profiles, logout all removes all copies, and symlinks are skipped", async () => {
   const g = await home(), outside = await home(), transport = guestRunner(g)
   await put(g, ".codex/auth.json", JSON.stringify({ OPENAI_API_KEY: secret })); await put(g, ".claude-work/.credentials.json", credential)

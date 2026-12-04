@@ -39,9 +39,11 @@ const GROUPS: Array<[string, string[]]> = [
     "asd doctor                         engines on this machine and what each one needs",
     "asd create NAME [--docker | --gpu] [--image IMAGE | --template TEMPLATE] [--cpus N] [--memory GB] [--disk GB] [--pids N] [--engine ID]",
     "           --gpu makes a GPU container, not a sandbox: runc on the host's own Linux kernel with its NVIDIA GPU, as uid 1000",
-    "           [--gh] [--claude PROFILE…] [--codex PROFILE…] [--repo OWNER/REPO] [--copy DIR[:DEST]…] [--t3] [--t3-browser]",
+    "           [--gh] [--claude PROFILE…] [--codex PROFILE…] [--antigravity default] [--repo OWNER/REPO] [--copy DIR[:DEST]…]",
+    "           [--t3] [--t3-browser]",
     "           then, with the bundled extensions: this Mac's GitHub login, Claude or Codex logins with their setup (repeat",
-    "           a flag for several), a clone into ~/workspace, folders of your home copied in (to the same place under",
+    "           a flag for several), the Antigravity login (one, named default; agy must be in the sandbox, as in the agent",
+    "           template), a clone into ~/workspace, folders of your home copied in (to the same place under",
     "           the sandbox's home, or DEST; login files, history and caches left out), T3 Code, T3's",
     "           browser (Chrome; sets T3 up too). Each token is copied into the sandbox, where anything running there can read it.",
     "asd create --retry NAME            finish a create that did not: its checks again if they failed, then the setup steps left",
@@ -81,10 +83,12 @@ const GROUPS: Array<[string, string[]]> = [
     "asd resize NAME [--cpus N] [--memory GB] [--pids N] [--disk GB]   says which limits apply now and which at the next start",
     "asd snapshot NAME --as TEMPLATE    save the sandbox's files, minus the usual logins, as a template",
     "asd template list | template remove TEMPLATE [--engine ID]   sandboxes made from it keep working",
-    "asd template prepare [TEMPLATE] [--claude VERSION] [--codex VERSION] [--script FILE] [--replace] [--default] [--engine ID]",
+    "asd template prepare [TEMPLATE] [--claude VERSION] [--codex VERSION] [--script FILE] [--replace] [--refresh] [--default] [--engine ID]",
     "                                   a template for coding agents (default name agent): Claude Code and Codex at this",
-    "                                   machine's versions (or latest), tmux, fd, zip, htop, vim, nano; --script FILE runs",
-    "                                   as the sandbox's user before saving; --default makes new sandboxes start from it",
+    "                                   machine's versions (or latest), agy (latest), tmux, fd, zip, htop, vim, nano, with",
+    "                                   the agents' own updates off; --script FILE runs as the sandbox's user before",
+    "                                   saving; --default makes new sandboxes start from it; --refresh makes it again",
+    "                                   with this machine's versions and the script it was made with",
   ]],
   ["Settings", [
     "asd config get                     settings on the selected machine",
@@ -124,7 +128,7 @@ const GROUPS: Array<[string, string[]]> = [
   ]],
   ["Extensions, dashboard and daemon", [
     "asd ext list                       installed extensions, and the bundled ones you can install",
-    "asd ext install EXTENSION          install a bundled extension: logins, folders, repo, env-docs, t3, rotator",
+    "asd ext install EXTENSION          install a bundled extension: logins, folders, agents, repo, env-docs, t3, rotator",
     "asd ext remove EXTENSION           remove a bundled extension asd installed",
     "asd ext run EXTENSION ACTION [SANDBOX] [--set FIELD=VALUE]…",
     "                                   with --host, this machine's extension runs here and its asd commands act on that",
@@ -630,7 +634,7 @@ async function main(argv: string[]): Promise<void> {
       }
       case "create": {
         const { values, positionals } = parse({ docker: { type: "boolean" }, gpu: { type: "boolean" }, image: { type: "string" }, template: { type: "string" }, cpus: { type: "string" }, memory: { type: "string" }, disk: { type: "string" }, pids: { type: "string" }, engine: { type: "string" },
-          gh: { type: "boolean" }, claude: { type: "string", multiple: true }, codex: { type: "string", multiple: true }, repo: { type: "string" }, copy: { type: "string", multiple: true }, t3: { type: "boolean" }, "t3-browser": { type: "boolean" },
+          gh: { type: "boolean" }, claude: { type: "string", multiple: true }, codex: { type: "string", multiple: true }, antigravity: { type: "string", multiple: true }, repo: { type: "string" }, copy: { type: "string", multiple: true }, t3: { type: "boolean" }, "t3-browser": { type: "boolean" },
           retry: { type: "boolean" }, keep: { type: "boolean" } })
         const name = need(positionals[0], "a name")
         // Runs the setup steps one by one, telling the daemon each result, so a failure is kept with the step it stopped at.
@@ -663,10 +667,10 @@ async function main(argv: string[]): Promise<void> {
         values.copy = values.copy?.map((value) => { const { source, dest } = copyFlag(value); const path = source === "~" || source.startsWith("~/") ? source : resolve(source); return dest ? `${path}:${dest}` : path })
         // Checked before anything is made. The logins come from this Mac, and the extensions reach local sandboxes only.
         const steps = createSteps(name, values)
-        if (steps.length && selectedHost && selectedHost !== "local") throw new AsideeError("usage", "--gh, --claude, --codex, --repo, --copy, --t3 and --t3-browser work for sandboxes on this Mac only.")
+        if (steps.length && selectedHost && selectedHost !== "local") throw new AsideeError("usage", "--gh, --claude, --codex, --antigravity, --repo, --copy, --t3 and --t3-browser work for sandboxes on this Mac only.")
         creating = name; creatingGpu = Boolean(values.gpu)
         if (values.gpu && !asJson) console.error(`asd: ${GPU_WARNING}`)
-        const setup = { gh: values.gh, claude: values.claude, codex: values.codex, repo: values.repo, copy: values.copy, t3: values.t3, "t3-browser": values["t3-browser"] }
+        const setup = { gh: values.gh, claude: values.claude, codex: values.codex, antigravity: values.antigravity, repo: values.repo, copy: values.copy, t3: values.t3, "t3-browser": values["t3-browser"] }
         const made = await call<{ sandbox: SandboxView; checks: CheckResult[]; hooks: Array<{ extension: string; exitCode: number; output: string }>; warning?: string }>("create",
           { name, docker: values.docker, ...(values.gpu ? { gpu: true } : {}), image: values.image, template: values.template, cpus: values.cpus, memoryGb: values.memory, diskGb: values.disk, pids: values.pids, engine: values.engine, ...(steps.length ? { setup } : {}) }, watching(name))
         if (!asJson) {
@@ -749,10 +753,10 @@ async function main(argv: string[]): Promise<void> {
         })
       }
       case "template": case "templates": {
-        const { values, positionals } = parse({ engine: { type: "string" }, ...(rest[0] === "prepare" ? { claude: { type: "string" }, codex: { type: "string" }, script: { type: "string" }, replace: { type: "boolean" }, default: { type: "boolean" } } as const : {}) }, rest.slice(1))
+        const { values, positionals } = parse({ engine: { type: "string" }, ...(rest[0] === "prepare" ? { claude: { type: "string" }, codex: { type: "string" }, script: { type: "string" }, replace: { type: "boolean" }, refresh: { type: "boolean" }, default: { type: "boolean" } } as const : {}) }, rest.slice(1))
         if (rest[0] === "prepare") {
           const name = validTemplateName(positionals[0] ?? "agent")
-          const given = values as { engine?: string; claude?: string; codex?: string; script?: string; replace?: boolean; default?: boolean }
+          const given = values as { engine?: string; claude?: string; codex?: string; script?: string; replace?: boolean; refresh?: boolean; default?: boolean }
           let script: string | undefined
           if (given.script !== undefined) {
             try { script = await Bun.file(resolve(given.script)).text() } catch { throw new AsideeError("usage", `Cannot read the script ${given.script}.`) }
@@ -768,7 +772,7 @@ async function main(argv: string[]): Promise<void> {
             print((await request<Preparing[]>("templatePreparing", { host: selectedHost }).catch(() => [])).find((entry) => entry.name === name)?.lines ?? [])
             reading = false
           }, 400)
-          const prepared = await call<Prepared & { default: boolean; lines: string[] }>("templatePrepare", { name, engine: given.engine, ...versions, ...(script !== undefined ? { script } : {}), replace: Boolean(given.replace), default: Boolean(given.default) }).finally(() => clearInterval(progress))
+          const prepared = await call<Prepared & { default: boolean; lines: string[] }>("templatePrepare", { name, engine: given.engine, ...versions, ...(script !== undefined ? { script } : {}), replace: Boolean(given.replace), ...(given.refresh ? { refresh: true } : {}), default: Boolean(given.default) }).finally(() => clearInterval(progress))
           return out(prepared, () => {
             print(prepared.lines)
             console.log(`\nSaved template ${shown(prepared.template.name)} (${(prepared.template.sizeBytes / 1024 ** 2).toFixed(0)} MB) on ${shown(prepared.template.engine)}. It has:\n${prepared.tools.map((line) => `  ${shown(line)}`).join("\n")}`)

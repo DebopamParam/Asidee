@@ -100,16 +100,22 @@ Built features (engine measurements are recorded in [the Mac scorecard](../evals
   removed before saving; volumes (inner Docker's images and containers), memory and `/dev/shm` are not saved. Removing
   a template leaves the sandboxes made from it working. See [Templates](architecture.md#templates).
 - An agent template: `asd template prepare` makes a sandbox from the built-in image, installs tmux, fd, zip, htop, vim
-  and nano from its packages and Claude Code and Codex from npm (at this machine's versions when they are installed
-  here, else latest; `--claude` and `--codex` choose), runs an optional `--script FILE` as the sandbox's user, checks
+  and nano from its packages, Claude Code and Codex from npm (at this machine's versions when they are installed
+  here, else latest; `--claude` and `--codex` choose) and agy, Antigravity's CLI (its latest release, the only one
+  Google offers), turns the three agents' own updates off, runs an optional `--script FILE` as the sandbox's user, checks
   each tool, saves the template `agent` and removes the sandbox. `--default`, or `asd config set default-template
   agent`, makes new sandboxes start from it when a create names neither an image nor a template. The dashboard's
   Templates page has the same form, with the versions filled in from this machine; its script is
   `~/.config/asidee/agent-template.sh` or pasted text. Both call one daemon method, and the script runs only inside
   the sandbox being prepared.
+- Agent versions that match this machine: the bundled `agents` extension (`asd ext install agents`) runs after each
+  create. It installs the Claude Code, Codex and agy versions this machine runs into the new sandbox and turns their
+  own updates off. When the sandbox needed that, its template is out of date, so the extension makes that template
+  again in the background with `asd template prepare NAME --refresh` (this machine's versions, the script it was made
+  with). Its action `sync` does the same for a sandbox that already exists.
 - One-step create: `asd create demo --gh --claude PROFILE --codex PROFILE --repo OWNER/REPO --t3` runs the bundled
   extensions after the create: this machine's GitHub login, each login with its setup (repeat `--claude` or `--codex`
-  for several), a clone into `~/workspace`, `--copy DIR[:DEST]` (a folder of your home copied in, to the same place
+  for several; `--antigravity default` for Antigravity's one login), a clone into `~/workspace`, `--copy DIR[:DEST]` (a folder of your home copied in, to the same place
   under the sandbox's home unless DEST is given; repeat it for several; each folder is checked before the create) and T3 Code. `--t3-browser` also installs the
   Chrome T3's browser pane uses. On this machine only.
 - A create that does not finish leaves nothing behind for long. If the sandbox itself cannot be made, nothing is kept.

@@ -48,7 +48,8 @@ asd verify NAME                         # exit 6 if a blocking check failed; sto
 asd resize NAME [--cpus N] [--memory GB] [--pids N] [--disk GB]  # says what applies now, what at the next start
 asd snapshot NAME --as TEMPLATE         # saves its files as a template; read what it says is inside
 asd template list | asd template remove TEMPLATE
-asd template prepare [TEMPLATE] [--script FILE] [--replace] [--default]  # agent template (default name agent); also the dashboard's Templates tab
+asd template prepare [TEMPLATE] [--script FILE] [--replace|--refresh] [--default]  # agent template (default name agent); also the dashboard's Templates tab
+asd ext run agents sync NAME            # this Mac's Claude Code, Codex and agy versions, their updates off (with the agents extension)
 asd remove NAME --confirm NAME          # deletes everything in it; ask the user first
 ```
 
@@ -338,7 +339,7 @@ Create `~/.config/asidee/extensions/ID/extension.json`:
 
 ### Install a bundled extension
 
-Six extensions ship inside `asd`: `logins`, `folders`, `repo`, `env-docs`, `t3` and `rotator`. `asd ext list` shows the ones not
+Seven extensions ship inside `asd`: `logins`, `folders`, `agents`, `repo`, `env-docs`, `t3` and `rotator`. `asd ext list` shows the ones not
 yet installed under "Bundled, not installed". `asd ext install NAME` writes `~/.config/asidee/extensions/NAME/` with an
 `extension.json` of only `{"bundled":"NAME"}`; its actions then run from the `asd` binary, so neither Bun nor the
 Asidee source is needed. `asd ext remove NAME` deletes only such a folder. If the user already has a folder of that
@@ -358,7 +359,7 @@ effective configuration. `terminalCommandSet`, the `workspace*` changes, `sshSet
 but each request first shows a dialog on the Mac and runs only when the person there clicks Allow; a refusal is 403 (409 when another is waiting) with
 `details.approval` (`denied`, `timed-out`, `unavailable` or `busy`) and `details.command`, the CLI command to suggest instead. Do not retry a denial. `usage` returns each sandbox's CPU, memory, tasks and last disk measurement against its limits;
 `openTerminal` with `name` and `kind` (`sandbox`, `workspace`, `claude` or `codex`, the last two with an optional `profile`) opens a shell or the agent in a terminal window on this Mac.
-`create` takes an optional `setup` (the CLI's setup flags: `gh`, `claude`, `codex`, `repo`, `copy` as a list of `DIR[:DEST]`, `t3`,
+`create` takes an optional `setup` (the CLI's setup flags: `gh`, `claude`, `codex`, `antigravity` (only `default`), `repo`, `copy` as a list of `DIR[:DEST]`, `t3`,
 `t3-browser`); the page then runs each step and reports it with `createStep` (`name`, `step` as the step's label, `ok`).
 A sandbox's `unfinished` says when it is removed; `createRetry` (`name`) returns the `setup` and the labels `remaining`
 to run, and `createKeep` (`name`) keeps it as it is.
@@ -402,6 +403,8 @@ There is no secret proxy in a gVisor container: the token lives inside it and co
 Use `asd ext run logins list NAME` and `asd ext run logins logout NAME --set agent=all` (or an agent and
 `--set profile=PROFILE`); the machine stays logged in.
 Guest imported profiles use `CLAUDE_CONFIG_DIR="$HOME/.claude-PROFILE"` or `CODEX_HOME="$HOME/.codex-PROFILE"`.
+Antigravity has one login, the profile `default` (`--set agent=antigravity --set profile=default`), imported to
+`~/.gemini/antigravity-cli/`, where agy reads it; agy must be installed in the sandbox (the agent template has it).
 File-profile and `gh` sandbox imports were checked live once, and a Claude Keychain login with its setup once
 (2026-11-18), after which Claude Code inside answered a prompt. Workspaces
 separately measure the shared Keychain reader and Claude recognition. Extension unit tests run actual guest programs

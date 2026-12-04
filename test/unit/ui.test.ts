@@ -732,7 +732,7 @@ test("create runs the chosen setup steps after the create, in the CLI's order, a
   await ui.submit(form)
   // The setup goes with the create, as the CLI's flags, so the daemon can keep it for a retry.
   const create = ui.calls.find((call) => call.method === "create")!.body
-  expect(create.setup).toEqual({ gh: true, claude: ["work", "home"], codex: [], repo: "acme/app", copy: ["~/my hq:~/hq"], t3: true, "t3-browser": true })
+  expect(create.setup).toEqual({ gh: true, claude: ["work", "home"], codex: [], antigravity: [], repo: "acme/app", copy: ["~/my hq:~/hq"], t3: true, "t3-browser": true })
   expect(Object.keys(create).filter((key) => key.startsWith("setup-"))).toEqual([])
   expect(ui.calls.filter((call) => call.method === "createStep").map((call) => call.body)).toEqual([{ name: "fresh", step: "GitHub login", ok: true },
     { name: "fresh", step: "Claude login work", ok: true }, { name: "fresh", step: "Claude login home", ok: true }, { name: "fresh", step: "Clone acme/app", ok: false }])

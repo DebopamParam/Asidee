@@ -25,18 +25,19 @@ followed by `~` or `/`.
 
 Left out, and listed after the copy:
 
-- **Login files**, anywhere in the folder, unless `logins` is set: `.credentials.json` (Claude) and `auth.json` (Codex,
-  OpenCode), as the logins extension reads them; `hosts.yml` (GitHub), `.git-credentials`, `.netrc`, `.ssh`, `.aws`,
+- **Login files**, anywhere in the folder, unless `logins` is set: `.credentials.json` (Claude), `auth.json` (Codex,
+  OpenCode) and `antigravity-oauth-token` and `jetski-standalone-oauth-token` (Antigravity), as the logins extension reads them; `hosts.yml` (GitHub), `.git-credentials`, `.netrc`, `.ssh`, `.aws`,
   `.gnupg`, `.claude.json` and `.mcp.json` (which can hold an account or server tokens), `*.pem`, `*.key`, `*.p12`,
   `*.pfx` and `.env*`. With `logins` set, anything in the sandbox can read them and send them out; the logins extension
   is the safer way to sign agents in.
 - **History, sessions and caches**, always, but only directly inside an agent's own folder (`.claude`, `.claude-*`,
-  `.codex`, `.codex-*` or `opencode`), where these names mean that. Chosen from the folders on a Mac on 2026-11-21:
+  `.codex`, `.codex-*`, `opencode` or agy's `antigravity-cli`), where these names mean that. Chosen from the folders on a Mac on 2026-11-21:
   `history.jsonl`, `projects`, `file-history`, `paste-cache`, `shell-snapshots`, `session-env`, `sessions`, `todos`,
   `statsig`, `telemetry`, `cache`, `backups`, `debug`, `ide`, `jobs`, `daemon` and Claude's synced `policy-limits` and
   `remote-settings` files; `session_index.jsonl`, `archived_sessions`, `shell_snapshots`, `log`, `logs`, `tmp`,
   `sqlite`, `ipc`, the app-server and lock folders, `models_cache.json` and `.codex-global-state.json` (Codex); `storage`
-  and `snapshot` (OpenCode); and any `*.sqlite`, `*.db` (with their `-shm`, `-wal` and `-journal` files) and `*.lock`.
+  and `snapshot` (OpenCode); `brain`, `conversations`, `annotations`, `implicit`, `crashes`, `updater`, `cli.log`,
+  `jetski_state.pbtxt`, `last_check.timestamp` and `installation_id` (agy); and any `*.sqlite`, `*.db` (with their `-shm`, `-wal` and `-journal` files) and `*.lock`.
   A `projects` or `sessions` folder elsewhere is copied.
 - `.DS_Store`, without a mention.
 

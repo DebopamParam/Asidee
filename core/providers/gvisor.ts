@@ -179,7 +179,7 @@ const LINK_DIR = /^\/\.asidee\/links\/[0-9a-f]{8}\.\d{1,5}$/
 const IPV4 = /^(\d{1,3}\.){3}\d{1,3}$/
 // Shell globs under each home. Profile directories (~/.claude-NAME, ~/.codex-NAME) are where the bundled logins
 // extension puts imported logins.
-export const CREDENTIAL_FILES = [".claude*/.credentials.json", ".codex*/auth.json", ".config/gh/hosts.yml", ".git-credentials", ".ssh/id_ed25519", ".ssh/id_rsa", ".aws/credentials", ".netrc"]
+export const CREDENTIAL_FILES = [".claude*/.credentials.json", ".codex*/auth.json", ".gemini/antigravity-cli/antigravity-oauth-token", ".config/gh/hosts.yml", ".git-credentials", ".ssh/id_ed25519", ".ssh/id_rsa", ".aws/credentials", ".netrc"]
 // Templates are images under a repository of this daemon's own (owner), labelled with what they were made from. Only an
 // image with both is one of its templates. A snapshot's intermediate image and its clean-up container use the snapshot
 // names, which the sweep removes.
@@ -1139,7 +1139,7 @@ export class GvisorProvider implements Provider {
     const files = [...new Set(found.stdout.split("\n").filter(Boolean))]
     out.push(found.exitCode !== 0 ? result("credentials", "unknown", "none", `Could not look: ${found.stderr.trim()}`)
       : files.length ? result("credentials", "info", "probed", `Found ${files.join(", ")}. An agent in the ${kindOf(manifest)} can read these and send them out.`)
-      : result("credentials", "info", "probed", `None of the usual login files (Claude, Codex, GitHub, git, SSH keys, AWS, netrc) are present, as seen with ${OWN}; a disclosure, not a guarantee.`))
+      : result("credentials", "info", "probed", `None of the usual login files (Claude, Codex, Antigravity, GitHub, git, SSH keys, AWS, netrc) are present, as seen with ${OWN}; a disclosure, not a guarantee.`))
     return out
   }
 }
